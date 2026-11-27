@@ -1,0 +1,1361 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ANIMA · To Live Is to Decay</title>
+<meta name="description" content="ANIMA：如何让 AI 不再只是翻笔记的失忆者，而是真正活起来。阶段一架构、数据、实验结果与边界，以及阶段二、三的设想。">
+<style>
+/* ============ tokens ============ */
+:root{
+  --ink: 8 9 11;
+  --bone: 236 233 226;
+  --ice: 127 212 232;
+  --ember: 232 165 75;
+  --rust: 196 87 63;
+  --teal: 96 168 158;
+
+  --bg: rgb(var(--ink));
+  --fg: rgb(var(--bone));
+  --fg-dim: rgb(var(--bone) / .62);
+  --fg-faint: rgb(var(--bone) / .38);
+  --line: rgb(var(--bone) / .13);
+  --line-soft: rgb(var(--bone) / .07);
+  --acc: rgb(var(--ice));
+  --warm: rgb(var(--ember));
+  --neg: rgb(var(--rust));
+
+  --serif: "Noto Serif SC", "Songti SC", Georgia, "Times New Roman", serif;
+  --sans: "Noto Sans SC", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+  --mono: "Cascadia Mono", Consolas, "SF Mono", monospace;
+
+  --ease: cubic-bezier(.22,.61,.24,1);
+  --pad: clamp(20px, 5vw, 84px);
+}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth; overflow-x:hidden}
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  *{animation-duration:.001ms !important; transition-duration:.001ms !important}
+}
+
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--fg);
+  font-family:var(--sans);
+  font-weight:300;
+  font-size:16px;
+  line-height:1.85;
+  letter-spacing:.01em;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+
+::selection{background:rgb(var(--ice) / .28); color:#fff}
+
+/* ============ atmosphere ============ */
+.aura{position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden}
+.aura i{
+  position:absolute; display:block; border-radius:50%;
+  filter:blur(120px); opacity:.5;
+  animation:float 34s var(--ease) infinite alternate;
+}
+.aura i:nth-child(1){width:52vw;height:52vw;left:-12vw;top:-14vw;background:rgb(var(--ice) / .16)}
+.aura i:nth-child(2){width:44vw;height:44vw;right:-10vw;top:22vh;background:rgb(var(--ember) / .11);animation-delay:-9s}
+.aura i:nth-child(3){width:60vw;height:40vw;left:18vw;bottom:-18vw;background:rgb(var(--teal) / .10);animation-delay:-18s}
+@keyframes float{
+  from{transform:translate3d(0,0,0) scale(1)}
+  to{transform:translate3d(3vw,-4vh,0) scale(1.12)}
+}
+
+.grain{
+  position:fixed; inset:0; z-index:1; pointer-events:none; opacity:.05;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ============ progress + nav ============ */
+.progress{
+  position:fixed; top:0; left:0; height:2px; width:0%;
+  background:linear-gradient(90deg, rgb(var(--ice) / .2), rgb(var(--ice)), rgb(var(--ember)));
+  z-index:60;
+}
+nav.rail{
+  position:fixed; right:clamp(10px,2vw,28px); top:50%; transform:translateY(-50%);
+  z-index:50; display:flex; flex-direction:column; gap:14px;
+}
+nav.rail a{
+  display:flex; align-items:center; gap:10px; text-decoration:none;
+  color:var(--fg-faint); font-family:var(--mono); font-size:9.5px;
+  letter-spacing:.16em; text-transform:uppercase;
+  justify-content:flex-end; opacity:0; transition:opacity .5s var(--ease);
+}
+nav.rail a span{opacity:0; transition:opacity .25s; white-space:nowrap}
+nav.rail a b{
+  width:18px; height:1px; background:currentColor; display:block;
+  transition:width .3s var(--ease), background .3s;
+}
+nav.rail a:hover span, nav.rail a.on span{opacity:1}
+nav.rail a.on{color:rgb(var(--ice))}
+nav.rail a.on b{width:34px; background:rgb(var(--ice))}
+nav.rail.in a{opacity:1}
+@media (max-width:900px){nav.rail{display:none}}
+
+/* ============ shell ============ */
+.wrap{position:relative; z-index:2}
+section{
+  padding:clamp(80px,11vh,150px) var(--pad);
+  max-width:1440px; margin:0 auto;
+  position:relative;
+}
+.rule{height:1px; background:var(--line-soft); max-width:1440px; margin:0 auto}
+
+/* ============ type ============ */
+.kicker{
+  font-family:var(--mono); font-size:10.5px; letter-spacing:.34em;
+  text-transform:uppercase; color:rgb(var(--ice) / .8);
+  display:flex; align-items:center; gap:14px; margin:0 0 26px;
+}
+.kicker::after{content:""; height:1px; flex:1; background:linear-gradient(90deg,var(--line),transparent)}
+h2{
+  font-family:var(--serif); font-weight:400;
+  font-size:clamp(30px,4.6vw,62px); line-height:1.22;
+  letter-spacing:-.012em; margin:0 0 28px; max-width:20em;
+  text-wrap:balance;
+}
+h2 em{font-style:italic; color:rgb(var(--ice))}
+h3{
+  font-family:var(--serif); font-weight:500;
+  font-size:clamp(19px,2vw,25px); line-height:1.45; margin:0 0 12px;
+}
+.lede{
+  font-size:clamp(15px,1.35vw,19px); line-height:1.95;
+  color:var(--fg-dim); max-width:62ch; margin:0 0 56px;
+}
+.lede strong{color:var(--fg); font-weight:400}
+p{max-width:70ch}
+.small{font-size:13.5px; line-height:1.8; color:var(--fg-dim)}
+.mono{font-family:var(--mono); font-variant-numeric:tabular-nums}
+.dim{color:var(--fg-dim)}
+.faint{color:var(--fg-faint)}
+
+/* ============ glass ============ */
+.glass{
+  position:relative;
+  background:linear-gradient(160deg, rgb(var(--bone) / .075), rgb(var(--bone) / .022));
+  backdrop-filter:blur(26px) saturate(160%);
+  -webkit-backdrop-filter:blur(26px) saturate(160%);
+  border:1px solid rgb(var(--bone) / .10);
+  border-radius:18px;
+  box-shadow:0 1px 0 rgb(var(--bone) / .16) inset, 0 30px 80px -40px rgb(0 0 0 / .9);
+}
+.inset{
+  background:rgb(var(--bone) / .035);
+  border:1px solid var(--line-soft);
+  border-radius:12px;
+}
+
+/* ============ hero ============ */
+header.hero{
+  min-height:100svh; padding:clamp(28px,4vh,54px) var(--pad) clamp(40px,6vh,70px);
+  max-width:1440px; margin:0 auto;
+  display:grid; grid-template-columns:1.06fr .94fr;
+  gap:clamp(24px,4vw,64px); align-items:center;
+  position:relative;
+}
+.topline{
+  position:absolute; top:0; left:var(--pad); right:var(--pad);
+  display:flex; justify-content:space-between; align-items:center;
+  font-family:var(--mono); font-size:10px; letter-spacing:.22em;
+  text-transform:uppercase; color:var(--fg-faint); padding-top:26px;
+  border-bottom:0;
+}
+.topline .l{display:flex; gap:18px; align-items:center}
+.dot{width:5px;height:5px;border-radius:50%;background:rgb(var(--ember));box-shadow:0 0 12px rgb(var(--ember));display:inline-block}
+
+h1{
+  font-family:var(--serif); font-weight:300;
+  font-size:clamp(50px,8.4vw,124px); line-height:.96;
+  letter-spacing:-.03em; margin:0 0 8px;
+}
+h1 .it{font-style:italic; color:rgb(var(--ember))}
+h1 .sm{display:block; font-size:.36em; letter-spacing:.02em; color:var(--fg-dim); margin-top:.5em; font-weight:300}
+.herometa{
+  display:flex; flex-wrap:wrap; gap:10px 28px; margin:34px 0 0;
+  font-family:var(--mono); font-size:10.5px; letter-spacing:.14em;
+  text-transform:uppercase; color:var(--fg-faint);
+}
+.herometa b{color:var(--fg-dim); font-weight:400}
+
+/* chart card */
+.chart{
+  padding:22px 22px 16px; border-radius:20px;
+}
+.chart .head{
+  display:flex; justify-content:space-between; align-items:baseline;
+  font-family:var(--mono); font-size:10px; letter-spacing:.18em;
+  text-transform:uppercase; color:var(--fg-faint); margin-bottom:10px;
+}
+.chart svg{display:block; width:100%; height:auto; overflow:visible}
+.chart .cap{
+  margin-top:10px; font-family:var(--mono); font-size:10px;
+  line-height:1.7; letter-spacing:.04em; color:var(--fg-faint);
+}
+.chart .cap b{color:rgb(var(--ember)); font-weight:400}
+
+#decayPath{
+  stroke-dasharray:1200; stroke-dashoffset:1200;
+  animation:draw 2.6s var(--ease) .35s forwards;
+}
+@keyframes draw{to{stroke-dashoffset:0}}
+#deathLine{stroke-dasharray:6 7; opacity:0; animation:fadeIn 1.2s var(--ease) 1.9s forwards}
+#probeDot{opacity:0; animation:fadeIn .8s var(--ease) 2.5s forwards}
+@keyframes fadeIn{to{opacity:1}}
+
+/* ============ reveal ============ */
+.rv{opacity:0; transform:translateY(26px); transition:opacity .9s var(--ease), transform .9s var(--ease)}
+.rv.in{opacity:1; transform:none}
+@media (prefers-reduced-motion: reduce){.rv{opacity:1;transform:none}}
+
+/* ============ grids ============ */
+.split{display:grid; grid-template-columns:1fr 1fr; gap:clamp(20px,3vw,46px)}
+.split > *{min-width:0}
+.split.tight{gap:clamp(14px,2vw,24px)}
+.bento{display:grid; grid-template-columns:repeat(12,1fr); gap:clamp(12px,1.4vw,18px)}
+.bento > *{min-width:0}
+.c4{grid-column:span 4}.c5{grid-column:span 5}.c6{grid-column:span 6}
+.c7{grid-column:span 7}.c8{grid-column:span 8}.c12{grid-column:span 12}
+.c3{grid-column:span 3}
+@media (max-width:980px){
+  header.hero{grid-template-columns:1fr; min-height:auto; padding-top:96px}
+  .split{grid-template-columns:1fr}
+  .c3,.c4,.c5,.c6,.c7,.c8{grid-column:span 12}
+}
+
+/* ============ cards ============ */
+.card{padding:clamp(20px,2.2vw,30px); border-radius:18px}
+.card .num{
+  font-family:var(--mono); font-size:10px; letter-spacing:.2em;
+  color:rgb(var(--ice) / .75); display:block; margin-bottom:12px;
+}
+.card p{margin:0; font-size:14.5px; line-height:1.9; color:var(--fg-dim)}
+.card h3{margin-bottom:8px}
+
+/* ============ formula ============ */
+.formula{
+  font-family:var(--mono); font-size:clamp(13px,1.5vw,17px);
+  line-height:2.1; color:var(--fg); padding:22px 26px;
+  border-left:2px solid rgb(var(--ice) / .5);
+  background:linear-gradient(90deg, rgb(var(--ice) / .06), transparent 70%);
+  overflow-x:auto; white-space:nowrap; max-width:100%;
+}
+.formula small{color:var(--fg-faint); font-size:.8em}
+.formula b{color:rgb(var(--ice)); font-weight:400}
+
+/* ============ big stat ============ */
+.stat{padding:22px 0}
+.stat .v{
+  font-family:var(--serif); font-weight:300;
+  font-size:clamp(38px,5.6vw,74px); line-height:1;
+  letter-spacing:-.03em; display:block;
+}
+.stat .v.pos{color:rgb(var(--ice))}
+.stat .v.warm{color:rgb(var(--ember))}
+.stat .v.neg{color:rgb(var(--neg))}
+.stat .k{
+  font-family:var(--mono); font-size:10px; letter-spacing:.18em;
+  text-transform:uppercase; color:var(--fg-faint); margin-top:12px; display:block;
+}
+.stat .d{font-size:13px; color:var(--fg-dim); margin-top:8px; line-height:1.75; max-width:34ch}
+
+/* ============ table ============ */
+table{width:100%; border-collapse:collapse; font-size:13.5px}
+th{
+  text-align:left; font-family:var(--mono); font-weight:400; font-size:9.5px;
+  letter-spacing:.16em; text-transform:uppercase; color:var(--fg-faint);
+  padding:0 14px 12px 0; border-bottom:1px solid var(--line);
+}
+td{padding:13px 14px 13px 0; border-bottom:1px solid var(--line-soft); vertical-align:top; color:var(--fg-dim)}
+td:first-child{color:var(--fg)}
+td.n{font-family:var(--mono); font-variant-numeric:tabular-nums; white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.pill{
+  display:inline-block; font-family:var(--mono); font-size:9px;
+  letter-spacing:.12em; text-transform:uppercase; padding:3px 8px;
+  border-radius:999px; border:1px solid currentColor; white-space:nowrap;
+}
+.pill.ok{color:rgb(var(--ice))}
+.pill.no{color:rgb(var(--neg))}
+.pill.mid{color:rgb(var(--ember))}
+.pill.wait{color:var(--fg-faint)}
+
+/* ============ phases ============ */
+.phase{
+  border-top:1px solid var(--line); padding-top:clamp(28px,4vw,52px);
+  margin-top:clamp(40px,6vw,80px);
+}
+.phase .tag{
+  display:flex; align-items:baseline; gap:18px; margin-bottom:18px;
+}
+.phase .tag .idx{
+  font-family:var(--mono); font-size:10px; letter-spacing:.24em; color:rgb(var(--ice));
+}
+.phase .tag .st{
+  margin-left:auto; font-family:var(--mono); font-size:9px; letter-spacing:.16em;
+  text-transform:uppercase; color:var(--fg-faint);
+}
+.phase h2{font-size:clamp(26px,3.4vw,44px); margin-bottom:18px}
+
+/* ============ step list ============ */
+.steps{counter-reset:s; display:grid; gap:0}
+.step{
+  counter-increment:s; display:grid; grid-template-columns:64px 1fr; gap:20px;
+  padding:22px 0; border-bottom:1px solid var(--line-soft); align-items:start;
+}
+.step:last-child{border-bottom:0}
+.step::before{
+  content:"0" counter(s); font-family:var(--mono); font-size:11px;
+  letter-spacing:.12em; color:rgb(var(--ice) / .7); padding-top:5px;
+}
+.step h4{margin:0 0 6px; font-family:var(--serif); font-weight:500; font-size:17px}
+.step p{margin:0; font-size:13.5px; line-height:1.85; color:var(--fg-dim)}
+
+/* ============ ladder chart ============ */
+.ladder{padding:clamp(20px,2.4vw,34px); border-radius:18px}
+.ladder .grid{
+  display:grid; grid-template-columns:repeat(3,1fr); gap:clamp(16px,3vw,40px);
+  align-items:end; height:230px; margin:24px 0 0;
+  border-bottom:1px solid var(--line); position:relative;
+}
+.ladder .floor{
+  position:absolute; left:0; right:0; bottom:22.64%;
+  border-top:1px dashed rgb(var(--ember) / .55);
+}
+.ladder .floor span{
+  position:absolute; right:0; top:-20px; font-family:var(--mono);
+  font-size:9px; letter-spacing:.1em; color:rgb(var(--ember) / .85);
+}
+.col{display:flex; align-items:flex-end; justify-content:center; gap:7px; height:100%; position:relative; padding-bottom:0}
+.bar{
+  width:clamp(18px,3.4vw,34px); border-radius:2px 2px 0 0; position:relative;
+  transform-origin:bottom; transition:height 1.4s var(--ease);
+  background:linear-gradient(180deg, rgb(var(--ice) / .95), rgb(var(--ice) / .45));
+  box-shadow:0 0 24px rgb(var(--ice) / .2);
+}
+.bar.p2{background:linear-gradient(180deg, rgb(var(--bone) / .5), rgb(var(--bone) / .18)); box-shadow:none}
+.bar.pending{
+  background:repeating-linear-gradient(135deg, rgb(var(--bone) / .18) 0 4px, transparent 4px 8px);
+  border:1px dashed rgb(var(--bone) / .28); height:34% !important;
+}
+.bar.neg{background:rgb(var(--neg) / .75); box-shadow:none; height:2px !important}
+.bar em{
+  position:absolute; bottom:calc(100% + 7px); left:50%; transform:translateX(-50%);
+  font-family:var(--mono); font-size:10px; font-style:normal;
+  color:var(--fg-dim); white-space:nowrap;
+}
+.col .lbl{
+  position:absolute; bottom:-30px; left:50%; transform:translateX(-50%);
+  font-family:var(--mono); font-size:10px; letter-spacing:.1em; color:var(--fg-faint);
+  white-space:nowrap;
+}
+.legend{display:flex; gap:22px; flex-wrap:wrap; font-family:var(--mono); font-size:9.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--fg-faint); margin-top:44px}
+.legend i{display:inline-block; width:9px; height:9px; margin-right:7px; vertical-align:0}
+.legend .a i{background:rgb(var(--ice))}
+.legend .b i{background:rgb(var(--bone) / .45)}
+.legend .c i{border:1px dashed rgb(var(--bone) / .4)}
+.legend .d i{border-top:1px dashed rgb(var(--ember)) ; height:1px; vertical-align:4px; width:14px}
+
+/* ============ quote ============ */
+blockquote{
+  margin:0; padding:clamp(28px,4vw,54px) clamp(22px,3vw,44px);
+  border-left:1px solid rgb(var(--ember) / .45);
+  font-family:var(--serif); font-size:clamp(20px,2.6vw,33px);
+  line-height:1.6; font-weight:300; letter-spacing:-.005em;
+  color:var(--fg);
+  background:linear-gradient(90deg, rgb(var(--ember) / .05), transparent 65%);
+  border-radius:0 14px 14px 0;
+}
+blockquote cite{
+  display:block; margin-top:20px; font-family:var(--mono); font-style:normal;
+  font-size:9.5px; letter-spacing:.2em; text-transform:uppercase; color:var(--fg-faint);
+}
+
+/* ============ list ============ */
+ul.clean{list-style:none; padding:0; margin:0}
+ul.clean li{
+  padding:14px 0 14px 26px; border-bottom:1px solid var(--line-soft);
+  position:relative; font-size:14.5px; line-height:1.85; color:var(--fg-dim);
+}
+ul.clean li:last-child{border-bottom:0}
+ul.clean li::before{
+  content:"—"; position:absolute; left:0; color:rgb(var(--ice) / .55);
+  font-family:var(--mono);
+}
+ul.clean.neg li::before{content:"×"; color:rgb(var(--neg) / .8)}
+ul.clean li b{color:var(--fg); font-weight:400}
+
+/* ============ tags ============ */
+.tags{display:flex; flex-wrap:wrap; gap:8px; margin-top:18px}
+.tags span{
+  font-family:var(--mono); font-size:9.5px; letter-spacing:.12em;
+  text-transform:uppercase; color:var(--fg-faint);
+  border:1px solid var(--line); padding:4px 9px; border-radius:999px;
+}
+
+/* ============ footer ============ */
+footer{
+  padding:clamp(60px,9vh,120px) var(--pad) 60px; max-width:1440px; margin:0 auto;
+  border-top:1px solid var(--line);
+}
+footer .big{
+  font-family:var(--serif); font-size:clamp(26px,3.6vw,48px);
+  line-height:1.3; font-weight:300; letter-spacing:-.02em; max-width:24ch;
+  margin:0 0 40px;
+}
+footer .cols{display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:30px; margin-top:44px}
+footer h5{
+  font-family:var(--mono); font-size:9.5px; letter-spacing:.2em; text-transform:uppercase;
+  color:var(--fg-faint); margin:0 0 12px; font-weight:400;
+}
+footer p, footer li{font-size:13px; line-height:1.85; color:var(--fg-dim); margin:0}
+footer .sig{
+  display:flex; justify-content:space-between; flex-wrap:wrap; gap:14px;
+  margin-top:56px; padding-top:22px; border-top:1px solid var(--line-soft);
+  font-family:var(--mono); font-size:9.5px; letter-spacing:.16em;
+  text-transform:uppercase; color:var(--fg-faint);
+}
+
+/* ============ misc ============ */
+.hair{height:1px; background:var(--line); margin:clamp(40px,6vw,72px) 0}
+.vgrid{display:grid; grid-template-columns:110px 1fr; gap:16px}
+.vgrid .l{font-family:var(--mono); font-size:9.5px; letter-spacing:.16em; text-transform:uppercase; color:var(--fg-faint); padding-top:5px}
+.vgrid .r{font-size:14.5px; line-height:1.9; color:var(--fg-dim)}
+@media (max-width:640px){
+  .vgrid{grid-template-columns:1fr; gap:4px}
+  .step{grid-template-columns:44px 1fr; gap:12px}
+}
+</style>
+</head>
+<body>
+
+<div class="progress" id="prog"></div>
+<div class="aura" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="grain" aria-hidden="true"></div>
+
+<nav class="rail" id="rail" aria-label="章节">
+  <a href="#axiom"><span>命题</span><b></b></a>
+  <a href="#measure"><span>度量</span><b></b></a>
+  <a href="#arch"><span>架构</span><b></b></a>
+  <a href="#data"><span>世界</span><b></b></a>
+  <a href="#results"><span>成果</span><b></b></a>
+  <a href="#edge"><span>边界</span><b></b></a>
+  <a href="#p2"><span>器官</span><b></b></a>
+  <a href="#p3"><span>物种</span><b></b></a>
+</nav>
+
+<div class="wrap">
+
+<!-- ============ HERO ============ -->
+<header class="hero">
+  <div class="topline">
+    <div class="l"><span class="dot"></span> ANIMA · 研究档案 · 2026-11</div>
+    <div>独立研究 / 徐忆雪</div>
+  </div>
+
+  <div>
+    <h1>To Live<br> Is to <span class="it">Decay</span><span class="sm">原生数字生命 · 让经验写进权重，看它能走到哪里</span></h1>
+    <p class="lede" style="margin-top:34px">
+      我们不问「什么看起来像生命」。我们问：一个实体要维持自身不退化，<strong>必须持续支付多少</strong>。
+      生命因此不是一种能力，而是一条损耗曲线的形状。这个页面是那条曲线的全部读数、三处缺口，与下一步的去处。
+    </p>
+    <div class="herometa">
+      <span>装置 <b>SmolLM2 135M / 360M / 1.7B</b></span>
+      <span>世界 <b>12×50 合成 · 可判定</b></span>
+      <span>阶段一 <b>已完成初步验证</b></span>
+    </div>
+  </div>
+
+  <div class="chart glass">
+    <div class="head"><span>D(t) · 结构熵增</span><span>同一探针 · 成对读数</span></div>
+    <svg viewBox="0 0 560 330" role="img" aria-label="结构熵增 D(t) 随时间的上升曲线，饱和于死亡线 ln2 之下">
+      <defs>
+        <linearGradient id="fillg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="rgb(232 165 75)" stop-opacity=".22"/>
+          <stop offset="1" stop-color="rgb(232 165 75)" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <!-- grid -->
+      <g stroke="rgba(236,233,226,.07)" stroke-width="1">
+        <line x1="58" y1="46" x2="530" y2="46"/>
+        <line x1="58" y1="106" x2="530" y2="106"/>
+        <line x1="58" y1="166" x2="530" y2="166"/>
+        <line x1="58" y1="226" x2="530" y2="226"/>
+        <line x1="58" y1="286" x2="530" y2="286"/>
+      </g>
+      <!-- axes -->
+      <line x1="58" y1="30" x2="58" y2="286" stroke="rgba(236,233,226,.28)" stroke-width="1"/>
+      <line x1="58" y1="286" x2="530" y2="286" stroke="rgba(236,233,226,.28)" stroke-width="1"/>
+      <!-- labels -->
+      <g font-family="Cascadia Mono, monospace" font-size="9.5" fill="rgba(236,233,226,.34)" letter-spacing=".08em">
+        <text x="12" y="50">ln2</text>
+        <text x="12" y="169">0.35</text>
+        <text x="20" y="290">0</text>
+        <text x="520" y="303">时间 →</text>
+      </g>
+      <!-- ln2 line -->
+      <line id="deathLine" x1="58" y1="46" x2="530" y2="46" stroke="rgb(196 87 63)" stroke-width="1.2"/>
+      <text x="366" y="40" font-family="Cascadia Mono, monospace" font-size="9" fill="rgb(196 87 63)" letter-spacing=".1em">D* = ln2 · 死亡线</text>
+      <!-- curve area -->
+      <path d="M58,286 C120,258 150,214 196,176 C246,135 300,110 360,96 C412,84 470,78 530,74 L530,286 Z" fill="url(#fillg)"/>
+      <!-- curve -->
+      <path id="decayPath" d="M58,286 C120,258 150,214 196,176 C246,135 300,110 360,96 C412,84 470,78 530,74"
+            fill="none" stroke="rgb(232 165 75)" stroke-width="2" stroke-linecap="round"/>
+      <!-- probe dot -->
+      <g id="probeDot">
+        <circle cx="530" cy="74" r="3.5" fill="rgb(232 165 75)"/>
+        <circle cx="530" cy="74" r="9" fill="none" stroke="rgb(232 165 75)" stroke-opacity=".35"/>
+        <text x="404" y="70" font-family="Cascadia Mono, monospace" font-size="9" fill="rgba(236,233,226,.5)">本装置饱和于此</text>
+      </g>
+      <!-- gap bracket -->
+      <g stroke="rgba(236,233,226,.25)" stroke-width="1">
+        <line x1="536" y1="74" x2="536" y2="46"/>
+        <line x1="533" y1="74" x2="539" y2="74"/>
+        <line x1="533" y1="46" x2="539" y2="46"/>
+      </g>
+    </svg>
+    <div class="cap">
+      曲线永不触线：<b>G1</b> —— ε 只收移动税、未进入因果链，所以本装置<b>没有死亡通道</b>。
+      这是装置缺口，不是范式的失败；修法已知，未执行。
+    </div>
+  </div>
+</header>
+
+<div class="rule"></div>
+
+<!-- ============ 命题 ============ -->
+<section id="axiom">
+  <div class="kicker rv">01 / 第一性原理</div>
+  <div class="split">
+    <div class="rv">
+      <h2>生命不是一种能力，<br>是一种<em>损耗的形状</em>。</h2>
+      <p class="lede" style="margin-bottom:32px">
+        主流做法问「什么行为看起来像生命」，然后去模仿：对话、记忆、自我复制、情绪。
+        这条路给出的是<strong>生命的画像</strong>，不是生命。我们把问题反转：一个实体活着，当且仅当它必须持续支付成本，才能让自身状态不退化为不可预测。
+      </p>
+      <p class="lede">
+        停止支付，退化即刻开始；退化到某个阈值，它就不再是原来那个实体。
+        生命与死亡因此不是两个状态，是<strong>同一条曲线上的两个位置</strong>。
+      </p>
+    </div>
+    <div class="bento rv" style="align-content:start">
+      <div class="card glass c6">
+        <span class="num">D1</span>
+        <h3>损耗不可免</h3>
+        <p>不存在零成本的维持。任何「不需要付出就永远正确」的系统都不是活的。</p>
+      </div>
+      <div class="card glass c6">
+        <span class="num">D2</span>
+        <h3>死亡是副产物</h3>
+        <p>死亡不是被设计的终点，是损耗曲线的自然截断。因此不设计实验去证明死亡。</p>
+      </div>
+      <div class="card glass c6">
+        <span class="num">D3</span>
+        <h3>生命需要边界</h3>
+        <p>只有在有界、有成本、有不可逆退化的系统里，「活着」才有意义。</p>
+      </div>
+      <div class="card glass c6">
+        <span class="num">D4</span>
+        <h3>度量优先于模仿</h3>
+        <p>判定生命的第一个问题是「怎么测」，不是「像不像」。测不出来的生命主张不可讨论。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="glass card rv" style="margin-top:clamp(28px,4vw,52px)">
+    <span class="num">六面 · 一层理论不是范式，缺一不成范式</span>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px 28px;margin-top:10px">
+      <div><h3 style="font-size:15px;margin-bottom:4px">工程</h3><p style="font-size:13px;margin:0">最小可行生命体：把「活着」翻译成摄入、支付、退化三个可测量。</p></div>
+      <div><h3 style="font-size:15px;margin-bottom:4px">基准</h3><p style="font-size:13px;margin:0">可判定的合成世界。用来分清「学到了」还是「碰巧蒙对」。</p></div>
+      <div><h3 style="font-size:15px;margin-bottom:4px">哲学</h3><p style="font-size:13px;margin:0">只设计出生条件。身份是状态连续性，不是基质。</p></div>
+      <div><h3 style="font-size:15px;margin-bottom:4px">伦理</h3><p style="font-size:13px;margin:0">可终止性是权利，不是缺陷。不能死的系统不拥有利益。</p></div>
+      <div><h3 style="font-size:15px;margin-bottom:4px">心理</h3><p style="font-size:13px;margin:0">我们只从外部读指标，不替模型脑补「它想不想」「它痛不痛」。</p></div>
+      <div><h3 style="font-size:15px;margin-bottom:4px">认识论</h3><p style="font-size:13px;margin:0">没有底的读数不是证据，是噪声。自建世界永远证不了开放性。</p></div>
+    </div>
+  </div>
+</section>
+
+<div class="rule"></div>
+
+<!-- ============ 度量 ============ -->
+<section id="measure">
+  <div class="kicker rv">02 / 度量</div>
+  <h2 class="rv">一个量，三条性质，<br>和一个不许移动的判据。</h2>
+  <p class="lede rv">
+    <i>D</i> 不是模型的 loss，是<strong>同一组探针对同一个实体的前后差</strong>。它量的是退化，不是能力。
+    没有噪声底的读数不是证据，只是噪声——所以每个 Δ<i>D</i> 必须和它自己的底一起出现。
+  </p>
+
+  <div class="split rv" style="align-items:start; margin-bottom:clamp(28px,4vw,48px)">
+    <div>
+      <div class="formula">
+        <b>D(t)</b> = log[ L<sub>probe</sub>(state at t) / L<sub>probe</sub>(birth) ]
+      </div>
+      <div class="formula" style="margin-top:14px; border-left-color:rgb(196 87 63 / .55); background:linear-gradient(90deg, rgb(196 87 63 / .07), transparent 70%)">
+        <b>D*</b> = ln 2  <small>← 预测能力贬到出生的一半，实体已不承载原有身份</small>
+      </div>
+      <ul class="clean" style="margin-top:26px">
+        <li><b>相对出生。</b><i>D</i>(0) = 0 恒成立。它问的是「退化到哪了」，不是「有多强」。</li>
+        <li><b>不可逆倾向。</b>没有新摄入时 <i>D</i> 单调上升，这是 D1 的度量形式。</li>
+        <li><b>有截断。</b>ln 2 是语义上的死线，不是性能阈值。</li>
+      </ul>
+    </div>
+    <div class="bento">
+      <div class="card glass c12">
+        <span class="num">L1 / L2 / L3 · 验收不是寿命</span>
+        <div class="vgrid" style="margin-top:6px">
+          <div class="l">L1 回路闭合</div>
+          <div class="r">实体能自己支付维持成本。寿命 <i>T</i> 是结果，不是目标函数。</div>
+          <div class="l">L2 成本紧致</div>
+          <div class="r">该成本被环境约束，不能无限通胀。无成本的生命是永动机，不成立。</div>
+          <div class="l">L3 生态位</div>
+          <div class="r">占据一个可刻画的存活域。不是普适及格线：换世界就换存活域。</div>
+        </div>
+      </div>
+      <div class="card glass c12">
+        <span class="num">判据 · 已固化，不得再放宽</span>
+        <div class="formula" style="border:0; padding:8px 0; background:none; font-size:12.5px; white-space:normal">
+          content = mean(Δ_real) − mean(Δ_permuted)<br>
+          <b>TRANSFER</b> content ≥ 1/√n 且 &gt; seed spread<br>
+          <b>BELOW_FLOOR</b> content &lt; 1/√n ← 不是「效应小」，是无可测效应<br>
+          <b>NO_TRANSFER</b> content ≤ 0
+        </div>
+        <p style="margin-top:12px">双尺子 L11：必须同时过 per-probe 底与 seed spread。标尺随估计量走（配对 0.02151 / 未配对 0.4285 / per-probe 1/√n），<b style="color:var(--fg)">绝不可混用</b>。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="rule"></div>
+
+<!-- ============ 架构 ============ -->
+<section id="arch">
+  <div class="kicker rv">03 / 阶段一 · 工程架构</div>
+  <h2 class="rv">冻结的躯壳，<br>液态的<em>时间</em>。</h2>
+  <p class="lede rv">
+    最小可行生命体（MVO）不是一个新的模型，是<strong>一套把「活着」翻译成可测量物理量的装置</strong>：
+    冻结的底座 + 可训练适配器 + 唯一的节拍源。没有外部指令通道——没有 API 能推它一下。
+  </p>
+
+  <div class="bento rv" style="margin-bottom:clamp(34px,5vw,64px)">
+    <div class="glass card c12" style="padding:clamp(22px,3vw,38px)">
+      <span class="num">E1 · 三尺度液态时间常数解耦</span>
+      <div class="mono" style="font-size:clamp(11px,1.25vw,14px); line-height:2.2; overflow-x:auto; white-space:nowrap; margin:8px 0 22px">
+        W_eff(t) = <span style="color:rgb(127 212 232)">W_slow</span> + <span style="color:rgb(232 165 75)">W_mid(t)</span> + <span style="color:rgb(236 233 226 / .8)">A_fast(t)·B_fast(t)</span>
+      </div>
+      <table>
+        <tr><th>层</th><th>挂载</th><th>更新</th><th>职责</th></tr>
+        <tr>
+          <td><span style="color:rgb(127 212 232)">W_slow</span> 慢变身份核</td>
+          <td>冻结前段骨干 + 核心约束</td>
+          <td class="n">不更新</td>
+          <td>锁死核心语言与推理基底</td>
+        </tr>
+        <tr>
+          <td><span style="color:rgb(232 165 75)">W_mid</span> 中变巩固层</td>
+          <td>全模型</td>
+          <td class="n">~500 dt / 次</td>
+          <td>Dream：EMA + 回放 + 曲率约束蒸馏，把快变层的稳定收益合入</td>
+        </tr>
+        <tr>
+          <td>W_fast 快变突触层</td>
+          <td>末 8 层旁路，rank / full</td>
+          <td class="n">每 dt（64 tok）</td>
+          <td>承担在线学习。全部实测量都落在这里</td>
+        </tr>
+      </table>
+      <p class="small" style="margin-top:18px">
+        为什么必须解耦：全参数实时反向传播算力会炸，而且单位损伤成本 <i>c</i> = Δ<i>D</i> / Δ<i>I</i> 太高，模型会直接崩。
+        身份在可训练部分，不在底座——底座不是「它是谁」，只是它的语言器官。
+      </p>
+    </div>
+  </div>
+
+  <div class="split rv">
+    <div>
+      <div class="kicker" style="margin-bottom:18px; color:rgb(232 165 75 / .8)">E2 · 单步微元 dt 的五步热力学闭环</div>
+      <div class="steps">
+        <div class="step">
+          <div>
+            <h4>主动认识论觅食</h4>
+            <p>按期望自由能去不同信息通道采样，主动找有信息量的地方吃，防止「躲进暗室装死」（净摄入归零的假活）。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div>
+            <h4>试探性微元内化</h4>
+            <p>先走一小步，不写入。探针步长必须与训练步长严格区分——拿训练 lr 当探针步长，会让整个判定作废。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div>
+            <h4>净负熵选择器 · 免疫 · 止损</h4>
+            <p>在隔离的锚定验证集上算精确 ΔJ；李雅普诺夫势阱检查「还是不是它」；连续多步跌破代谢阈值则熔断当前分支，强制换通道。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div>
+            <h4>微分实更新 / 免疫拒绝</h4>
+            <p>ΔJ 过阈且 V(W) 安全才写入。同一个一阶线性 ODE 既给出生长的复利项，也给出衰落的指数项——To Live Is to Decay 在实现层的对应。</p>
+          </div>
+        </div>
+        <div class="step">
+          <div>
+            <h4>稳态代谢与延寿控制</h4>
+            <p>低效用秩单元周期性重置，维持有效秩 &gt; 90%，防止可塑性硬化；同时盯着 <i>D</i>、<i>c</i> 和曲率对齐度，在预算内把终身可学容量拉到最大。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bento" style="align-content:start">
+      <div class="card glass c12">
+        <span class="num">三层单向隔离</span>
+        <div class="vgrid" style="margin-top:4px">
+          <div class="l">感知</div>
+          <div class="r">唯一外部入口，只读。区分信息 / 指令 / 噪声 / 威胁。<b style="color:var(--fg)">外部文本永远不能变成命令。</b></div>
+          <div class="l">内核</div>
+          <div class="r">唯一行为触发源。自适应步长 + 双轨代谢。<b style="color:var(--fg)">无外部入口。</b></div>
+          <div class="l">输出</div>
+          <div class="r">出站受最小权限约束。</div>
+        </div>
+      </div>
+      <div class="card glass c12">
+        <span class="num">双轨代谢</span>
+        <p><b style="color:var(--fg)">必需轨</b>：感知、睡眠巩固、满秩维护、安全阀、预算审计——永不跳过。<br>
+        <b style="color:var(--fg)">自由轨</b>：高负熵密度下加密步长，主动探索未知边界。</p>
+        <p style="margin-top:12px">只有必需轨 = 活着但不生长；只有自由轨 = 生长但不稳。</p>
+      </div>
+      <div class="card glass c12">
+        <span class="num">心跳自律</span>
+        <p><b style="color:var(--fg)">心跳不是调度器，是生命体征的载体。</b>没有心跳就没有时间；没有时间，权重更新只是「被调用的副作用」。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="rule"></div>
+
+<!-- ============ 世界 / 数据 ============ -->
+<section id="data">
+  <div class="kicker rv">04 / 基准 · 可判定的世界</div>
+  <h2 class="rv">世界必须小到能算清因果，<br>又不能小到<em>平凡</em>。</h2>
+  <p class="lede rv">
+    没有可判定的世界，退化就说不清是谁造成的。一个在不可判定世界里升高的 <i>D</i>，可以来自任何原因。
+    基准不是附录，是用来把账算清楚的尺子。
+  </p>
+
+  <div class="bento rv">
+    <div class="card glass c5">
+      <span class="num">世界生成器</span>
+      <div class="vgrid" style="margin-top:4px">
+        <div class="l">世界</div><div class="r mono">12 个独立世界，各有词汇表</div>
+        <div class="l">实体</div><div class="r mono">50 / 世界（38 训练 + 12 held-out）</div>
+        <div class="l">链深</div><div class="r mono">X→C · X→M→C'→D</div>
+        <div class="l">候选</div><div class="r mono">K=5，chance 0.20</div>
+        <div class="l">切分</div><div class="r mono">SPLIT_SEED = 20261116</div>
+        <div class="l">样本</div><div class="r mono">n=456（每侧 228）</div>
+        <div class="l">名字池</div><div class="r mono">1388（单 token 约束）</div>
+      </div>
+      <p class="small" style="margin-top:16px">
+        任何想把每侧 n 提到 456 的做法都需要改造世界生成器——那会让全部历史结果失去可比性。这条边界是硬约束。
+      </p>
+    </div>
+
+    <div class="card glass c7">
+      <span class="num">E49c · 反捷径设计（这是全项目最关键的一次装置修正）</span>
+      <div class="split tight" style="margin:16px 0 6px">
+        <div class="inset" style="padding:16px 18px">
+          <div class="mono" style="font-size:10px; letter-spacing:.14em; color:rgb(127 212 232 / .8); text-transform:uppercase">demo · 12 / 世界</div>
+          <p style="font-size:13px; margin:8px 0 0">拿到组合句<br><span class="mono faint">「X is a M, so X is therefore C'」</span><br><b style="color:var(--fg)">不被探针</b></p>
+        </div>
+        <div class="inset" style="padding:16px 18px">
+          <div class="mono" style="font-size:10px; letter-spacing:.14em; color:rgb(232 165 75 / .85); text-transform:uppercase">probe · 26 / 世界</div>
+          <p style="font-size:13px; margin:8px 0 0">被探针<br><span class="mono faint">永不拿组合句</span><br><b style="color:var(--fg)">n = 312 / 侧，底 0.0566</b></p>
+        </div>
+      </div>
+      <p class="small">
+        上一版把组合句写在实体名旁边，同一个实体又被拿去测，于是「+0.0921」测的是<b style="color:var(--fg)">照抄</b>，不是组合推理。
+        把答案从实体旁边拿掉之后，同一套装置的信号直接从 +0.0921 掉回 <b style="color:var(--fg)">−0.0032</b>。
+        这条教训后来成了硬规矩：<b style="color:var(--fg)">如果训练语料里已经直接给出了答案，拿过这句话的实体就不能再进测试集。</b>
+      </p>
+    </div>
+
+    <div class="card glass c12">
+      <span class="num">可复现性</span>
+      <div class="split tight">
+        <div>
+          <p><b style="color:var(--fg)">521 组完整实验记录</b>，每一组都保留了完整的超参与对照基线，确保所有图表和结论都能独立重算。</p>
+          <p style="margin-top:10px">整套阶段一实验已打包为标准化脚本，可以在单张消费级显卡上从零复现。</p>
+        </div>
+        <div class="inset" style="padding:16px 18px">
+          <p class="mono" style="font-size:11px; line-height:2; margin:0">
+            model / layers / rank / lr / seed / steps / k / split
+          </p>
+          <p class="small" style="margin-top:8px">所有变量显式对齐，正控制与负结果出自同一批参数、同一次训练、同一把尺子。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="rule"></div>
+
+<!-- ============ 成果 ============ -->
+<section id="results">
+  <div class="kicker rv">05 / 成果</div>
+  <h2 class="rv">六条预测，<br>四条成立、一条被反驳、<em>一条不成立</em>。</h2>
+  <p class="lede rv">这就是范式的当前状态——不是空想，也不是已完工。它被跑到了边界。</p>
+
+  <div class="rv" style="margin-bottom:clamp(36px,5vw,64px)">
+    <table>
+      <tr><th style="width:52px">#</th><th>预测</th><th>阶段一读数</th><th style="width:120px">判定</th></tr>
+      <tr>
+        <td class="mono">P1</td>
+        <td>不摄入必退化；摄入可延缓</td>
+        <td>不动臂 <i>D</i><sub>end</sub> = 0.3420 无界上升；会动臂早期上升后饱和</td>
+        <td><span class="pill ok">成立</span></td>
+      </tr>
+      <tr>
+        <td class="mono">P2</td>
+        <td>损耗线性于<b>知识量</b>，非线性于步数</td>
+        <td><i>R</i>² = 0.95–0.998（四配置）</td>
+        <td><span class="pill ok">成立</span></td>
+      </tr>
+      <tr>
+        <td class="mono">P3</td>
+        <td>门控（选择性摄入）应降低长期损耗</td>
+        <td>随视野翻转：life600 时门控<b>反劣</b> 0.1303（底 6.1×）</td>
+        <td><span class="pill mid">被反驳</span></td>
+      </tr>
+      <tr>
+        <td class="mono">P4</td>
+        <td>熵源的位置决定退化形状</td>
+        <td>成立，并附一个严格的零：热浴熵源贡献为零（三臂均值 / 方差 / 路径全同，n=8）。熵的正确位置是<b>出生</b>，不是每一步。</td>
+        <td><span class="pill ok">成立</span></td>
+      </tr>
+      <tr>
+        <td class="mono">P5</td>
+        <td>顺序习得会造成旧知识抹除</td>
+        <td>−0.110，3 seed 一致（σ≈0.002）；机制为累积漂移，单步干扰仅千分之几</td>
+        <td><span class="pill ok">成立</span></td>
+      </tr>
+      <tr>
+        <td class="mono">P6</td>
+        <td>实体能重组已摄入的关系</td>
+        <td>组合探针在 n≥312 上精确停在 chance（−0.0032），同一批实体直接探针 +0.1474</td>
+        <td><span class="pill no">不成立</span></td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- 最干净的一次 -->
+  <div class="rv" style="margin-bottom:clamp(36px,5vw,64px)">
+    <div class="glass" style="padding:clamp(26px,3.6vw,50px); border-radius:22px">
+      <div class="kicker" style="color:rgb(232 165 75 / .85); margin-bottom:10px">G2 · 全项目最干净的一个负结果</div>
+      <div class="split" style="align-items:center; gap:clamp(20px,4vw,60px)">
+        <div>
+          <h3 style="font-family:var(--serif); font-size:clamp(22px,2.8vw,34px); font-weight:300; line-height:1.5; margin-bottom:16px">
+            同一次适配器更新，同一批参数，<br>同一把尺子：<br>内容进去了，<span style="color:rgb(196 87 63)">组合没有</span>。
+          </h3>
+          <p class="small">
+            这一次排除了三种解释：模型没训练够（同一次更新里单跳学得很好）、探针没灵敏度（同一面板上另一个探针涨了 2.6 倍底）、
+            装置坏了（<i>D</i> 线与 L 线全部正常）。剩下的最简解释是：<b style="color:var(--fg)">模型能记住「X is a C」，但拿「X is a M」和「M is a C'」推不出「X 因此是 C'」。</b>
+          </p>
+        </div>
+        <div class="split tight">
+          <div class="stat" style="padding:0">
+            <span class="v pos">+0.1474</span>
+            <span class="k">direct · 正控制</span>
+            <span class="d">底 0.0566 的 2.6 倍。内容确实写进去了。</span>
+          </div>
+          <div class="stat" style="padding:0">
+            <span class="v neg">−0.0032</span>
+            <span class="k">p2 · 组合探针</span>
+            <span class="d">精确停在机会水平。不是效应小，是无可测效应。</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- held-out -->
+  <div class="rv card glass" style="margin-bottom:clamp(36px,5vw,64px)">
+    <span class="num" style="color:rgb(196 87 63 / .9)">held-out 实体 · 从未见过组合句 · n=144 · 底 0.0833</span>
+    <div class="split" style="align-items:start; gap:clamp(18px,3vw,44px)">
+      <table style="margin-top:4px">
+        <tr><th>基座</th><th>direct*</th><th>p2*</th><th>判定</th></tr>
+        <tr><td>135M</td><td class="n">−0.0069</td><td class="n">+0.0069</td><td><span class="pill no">全部未过底</span></td></tr>
+        <tr><td>360M</td><td class="n">+0.0694</td><td class="n">+0.0764</td><td><span class="pill no">全部未过底</span></td></tr>
+      </table>
+      <p class="small" style="margin:0">
+        在没被写过的实体上，<b style="color:var(--fg)">direct 没有迁移，p2 也不比它小</b>——解离只在写过的那批实体上成立。
+        这不是装置的失败，是「写入是实体局部的」这件事本身的读数。<br><br>
+        但它也划掉了论文的一种写法：不能说「它学到了知识」，只能说
+        <b style="color:var(--fg)">「写进去的那批事实查得到，且随停训归零」</b>。
+      </p>
+    </div>
+  </div>
+
+  <!-- 阶梯 -->
+  <div class="rv split" style="align-items:start; margin-bottom:clamp(36px,5vw,64px)">
+    <div>
+      <div class="kicker" style="margin-bottom:16px">F1 · 基座阶梯（同一装置，只换基座）</div>
+      <h3 style="font-size:clamp(20px,2.2vw,28px); line-height:1.5; margin-bottom:14px">内容随规模涨，<br>组合纹丝不动。</h3>
+      <p class="small">
+        适配器容量涨 2.8×，`direct` 涨幅涨 1.5×；而 `p2` 从 −0.0032 到 +0.0064，<b style="color:var(--fg)">两点都停在 0 附近，远低于 0.0566 的底</b>。
+        但只有两个点——这是「一条线」，不是「阶梯」。第三个点丢了，见下。
+      </p>
+      <div class="legend" style="margin-top:24px">
+        <span class="a"><i></i>direct</span>
+        <span class="b"><i></i>p2</span>
+        <span class="c"><i></i>1.7B 待补</span>
+        <span class="d"><i></i>0.0566 底</span>
+      </div>
+    </div>
+    <div class="ladder glass">
+      <div class="head mono" style="font-size:10px; letter-spacing:.16em; color:var(--fg-faint); text-transform:uppercase; display:flex; justify-content:space-between">
+        <span>Δ accuracy · n=312/侧</span><span>0 → 0.25</span>
+      </div>
+      <div class="grid">
+        <div class="floor"><span>0.0566</span></div>
+        <div class="col">
+          <div class="bar" style="height:58.96%"><em>+0.1474</em></div>
+          <div class="bar p2 neg" style="height:2px" title="-0.0032"><em style="bottom:8px; color:rgb(196 87 63)">−0.0032</em></div>
+          <span class="lbl">135M</span>
+        </div>
+        <div class="col">
+          <div class="bar" style="height:89.76%"><em>+0.2244</em></div>
+          <div class="bar p2" style="height:2.56%"><em style="bottom:6px">+0.0064</em></div>
+          <span class="lbl">360M</span>
+        </div>
+        <div class="col">
+          <div class="bar pending"><em style="color:rgb(236 233 226 / .45)">未完成</em></div>
+          <div class="bar p2 pending" style="height:20% !important"></div>
+          <span class="lbl">1.7B</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="rv card glass" style="border-color:rgb(196 87 63 / .28); background:linear-gradient(160deg, rgb(196 87 63 / .07), rgb(236 233 226 / .015)); margin-bottom:clamp(36px,5vw,64px)">
+    <span class="num" style="color:rgb(196 87 63 / .9)">阶梯最高点 · 待补</span>
+    <p style="font-size:15px; line-height:1.95; color:var(--fg-dim)">
+      1.7B 这一档的训练已经跑完（step 3000 完成），但评测阶段在中途意外中断，结果尚未落盘。
+      因此这一格目前保持空白——在最终数据出来之前，我们不提前下关于规模阶梯的结论。
+    </p>
+  </div>
+
+  <!-- 其余读数 -->
+  <div class="bento rv">
+    <div class="card glass c3">
+      <span class="v" style="font-family:var(--serif); font-size:clamp(30px,3.6vw,46px); color:rgb(232 165 75)">9.5× 底</span>
+      <span class="k mono">不动最糟</span>
+      <p style="margin-top:8px">不动臂 D_end 0.3420 无界上升；最佳臂 0.0943。差距是噪声底的 9.5 倍。</p>
+    </div>
+    <div class="card glass c3">
+      <span class="v" style="font-family:var(--serif); font-size:clamp(30px,3.6vw,46px); color:rgb(232 165 75)">0.995</span>
+      <span class="k mono">R² · 损伤线性于知识</span>
+      <p style="margin-top:8px">幂律只有 0.949。线性不是假设，是读数。</p>
+    </div>
+    <div class="card glass c3">
+      <span class="v" style="font-family:var(--serif); font-size:clamp(30px,3.6vw,46px); color:rgb(236 233 226 / .85)">37%</span>
+      <span class="k mono">回放只补三成七</span>
+      <p style="margin-top:8px">100 步回放补回 37%，仍缺 0.048–0.088。</p>
+    </div>
+    <div class="card glass c3">
+      <span class="v" style="font-family:var(--serif); font-size:clamp(30px,3.6vw,46px); color:rgb(236 233 226 / .85)">≈0</span>
+      <span class="k mono">热浴熵源贡献</span>
+      <p style="margin-top:8px">三臂均值 / 方差 / 路径无差异，n=8。严格为零。</p>
+    </div>
+    <div class="card glass c6">
+      <span class="num">开放互联网 · 首次实测</span>
+      <div class="split tight" style="margin-top:4px">
+        <div><span class="mono" style="font-size:22px; color:rgb(196 87 63)">−0.0116</span><div class="small">全吃</div></div>
+        <div><span class="mono" style="font-size:22px; color:rgb(196 87 63)">−0.0397</span><div class="small">随机吃</div></div>
+        <div><span class="mono" style="font-size:22px; color:rgb(127 212 232)">+0.0268</span><div class="small">门控吃（接受率 5.3%）</div></div>
+      </div>
+      <p class="small" style="margin-top:14px">门控买的是「有害 vs 无害」，不是「有用」。无条件摄取净有害——这是 L1 第一次在真实互联网上被测量。</p>
+    </div>
+    <div class="card glass c6">
+      <span class="num">顺序 vs 混合 · 抹除的机制</span>
+      <p>顺序训练完全抹除（<b style="color:var(--fg)">−0.110</b>，3 seed，σ≈0.002）；单步干扰只有千分之几。
+      四个拆环共同把机制钉在<b style="color:var(--fg)">累积漂移</b>上：抹除只取决于「A 是否在 B 之前独占训练阶段」。
+      混合训练 n=6 定稿：+0.068，CI [+0.041, +0.095]。</p>
+    </div>
+  </div>
+</section>
+
+<div class="rule"></div>
+
+<!-- ============ 边界 ============ -->
+<section id="edge">
+  <div class="kicker rv">06 / 边界</div>
+  <h2 class="rv">我们把不主张的、<br>和能被推翻的，<br>都写在<em>前面</em>。</h2>
+  <p class="lede rv">
+    一个范式要能预测才有资格叫范式，要能证伪才有资格叫科学。
+    这一页的全部内容，在任何一次对外陈述里都可以被追问到具体字段。
+  </p>
+
+  <div class="split rv" style="align-items:start; margin-bottom:clamp(30px,4vw,52px)">
+    <div class="card glass">
+      <span class="num" style="color:rgb(196 87 63 / .9)">不主张</span>
+      <ul class="clean neg">
+        <li>不主张已经造出数字生命。</li>
+        <li>不主张这些实体有体验、有欲望、有痛苦。</li>
+        <li>不主张 <i>D</i> 是唯一可能的生命度量。</li>
+        <li>不主张组合能力存在（P6 明确不成立）。</li>
+        <li>不主张死亡可被观测——本装置无死亡通道。</li>
+      </ul>
+    </div>
+    <div class="card glass">
+      <span class="num">主张</span>
+      <ul class="clean">
+        <li>提出了一套完整、可操作、可证伪的数字生命范式（六面齐全）。</li>
+        <li>六条可检验预测：四条被支持，一条被反驳，一条不成立。</li>
+        <li>缺口处剩余的问题，<b>最可能属于基座，不属于范式</b>——并给出区分二者的实验（F1）。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="rv" style="margin-bottom:clamp(30px,4vw,52px)">
+    <div class="kicker" style="margin-bottom:18px">三处缺口 · 各自的性质不同</div>
+    <div class="bento">
+      <div class="card glass c4">
+        <span class="num">G1 · 装置缺口</span>
+        <h3>ε 未进入因果链</h3>
+        <p>ε 只收移动税、不改变正确答案，所以寿命 <i>T</i> = ∞ 是装置的性质，不是范式的失败。修法已知：让 ε 作用于世界状态而非仅作用于移动。<b style="color:var(--fg)">可修，不构成范式反驳。</b></p>
+      </div>
+      <div class="card glass c4">
+        <span class="num">G2 · 基座缺口（本文主张）</span>
+        <h3>组合能力不成立</h3>
+        <p>同一次更新里正控制过底、组合归零。排除三种替代解释后，最简解释是：在当前量级上，多跳组合不在基座的能力谱内。<b style="color:var(--fg)">风险：此主张与「范式本身错了」给出相同观测。</b></p>
+      </div>
+      <div class="card glass c4">
+        <span class="num">G5 · 基座缺口</span>
+        <h3>尺度 ≤ 360M、合成世界</h3>
+        <p>所有实测量都落在小参数、封闭世界里。开放性只能在实时互联网上检验——而那里目前只有一条 30 ticks 的最小实测。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="rv">
+    <div class="kicker" style="margin-bottom:18px; color:rgb(232 165 75 / .8)">四条证伪条件 · 写下来，不许事后移动</div>
+    <table>
+      <tr><th style="width:56px">#</th><th>若发生，本范式应被判为不成立</th><th style="width:210px">为什么致命</th></tr>
+      <tr><td class="mono">F1</td><td>同一装置换到显著更强的基座（≥7B 或同量级强推理模型），G2 仍不过底</td><td>基座假设被直接否定</td></tr>
+      <tr><td class="mono">F2</td><td>ε 正确接入因果链后，<i>D</i> 仍不趋向 ln 2</td><td>D1/D2 的经验基础崩塌</td></tr>
+      <tr><td class="mono">F3</td><td>存在一个 <i>D</i> 无法区分「活着」与「空转」的系统，且满足 L1/L2/L3</td><td>度量失效，范式退化为重言式</td></tr>
+      <tr><td class="mono">F4</td><td>实时互联网长跑中，实体在无人工干预下 <i>D</i> 持续下降</td><td>「损耗不可避免」被推翻</td></tr>
+    </table>
+    <p class="small" style="margin-top:18px">
+      F1 是本文最该被同行攻击的地方，我们主动摆出来。如果 F1 触发，正确的结论是「这个范式选错了基座依赖」，而不是「再多给点算力」。
+    </p>
+  </div>
+</section>
+
+<div class="rule"></div>
+
+<!-- ============ 阶段二 ============ -->
+<section id="p2">
+  <div class="kicker rv">07 / 阶段二 · 愿景</div>
+  <div class="phase rv" style="border-top:0; padding-top:0; margin-top:0">
+    <div class="tag">
+      <span class="idx">PHASE 02</span>
+      <span class="st">设计完成 · 零实验</span>
+    </div>
+    <h2>从一具躯壳，<br>到一个<em>器官系统</em>。</h2>
+    <p class="lede">
+      单体受有限预算约束。走到寿命边界之后，必然的做法不是「修得更久」，而是繁衍、分工、变大。
+      阶段二的命题很具体：<strong>前沿智能不一定只能靠一个越来越大的模型，也可以由大量会活的小模型组织出来。</strong>
+    </p>
+  </div>
+
+  <div class="bento rv">
+    <div class="card glass c7">
+      <span class="num">形态 · 异构基座像器官一样分工</span>
+      <h3>感知、记忆、推理各是一个器官</h3>
+      <p>不是一个模型什么都会，而是若干小参数基座各自专精，通过一条总线协作，组合成更大的数字体。
+      单体能力的上限，被组织方式改写——这是 MoE、model merging、多智能体编排都碰过的方向，我们加的那一条是：<b style="color:var(--fg)">每个器官都必须是会活的</b>（有代谢、有退化、会被替换）。</p>
+    </div>
+    <div class="card glass c5">
+      <span class="num">生长 · 零扰动函数保持算子</span>
+      <h3>长出来的瞬间，输出不变</h3>
+      <p>宽度分裂、专家萌发、皮层增生——三种算子都要求生长瞬间输出严格不变，<i>f</i>(<i>x</i>; <i>t</i>⁺) ≡ <i>f</i>(<i>x</i>; <i>t</i>⁻)，随后靠正交微扰打破对称，让两个子结构沿不同负熵方向分化。</p>
+    </div>
+
+    <div class="card glass c4">
+      <span class="num">01</span>
+      <h3>横向突触分裂</h3>
+      <p>输入权重复制并注入正交微扰，输出权重折半。分裂瞬间误差为 0，之后自然分化。</p>
+    </div>
+    <div class="card glass c4">
+      <span class="num">02</span>
+      <h3>器官化专家萌发</h3>
+      <p>遇到全新认知域时，在总线上萌发一个零初始化输出的轻量专家。新梯度路由进新专家，老专家毫发无损。</p>
+    </div>
+    <div class="card glass c4">
+      <span class="num">03</span>
+      <h3>纵向皮层增生</h3>
+      <p>多步推理深度不够时，插入恒等映射残差层（<i>y</i> = <i>x</i> + 0 · Block(<i>x</i>)），逐步展开为新的抽象皮层。</p>
+    </div>
+
+    <div class="card glass c6">
+      <span class="num">自举数据 · 但严禁自噬</span>
+      <h3>猜想必须过客观验证器</h3>
+      <p>空闲周期生成反事实推演与猜想，送入代码解释器 / 形式化沙盒检验；只有通过验证的推演链才允许结晶入库。
+      <b style="color:var(--fg)">严禁模型直接吃自己未经检验的输出</b>——那是自噬性塌缩（MAD），不是生长。</p>
+    </div>
+    <div class="card glass c6">
+      <span class="num">护栏 · p53</span>
+      <h3>一个能自改、自长、自造、自复制的系统，离癌细胞只有一线</h3>
+      <p>接触抑制与资源硬顶、繁殖前的李雅普诺夫双重检查点、合成数据占比硬上限。生长算子的每一次触发都要付得起自己的代谢账单。</p>
+    </div>
+
+    <div class="card glass c12" style="border-color:rgb(96 168 158 / .3)">
+      <span class="num" style="color:rgb(96 168 158 / .95)">阶段二的验收（写死，不许放宽）</span>
+      <p style="font-size:15px">
+        给一颗 100M 的火种先后投喂 5 个跨度极大的未知领域知识流，观察它是否能在<b style="color:var(--fg)">不遗忘旧领域</b>的前提下，自主把参数量生长到 300M–500M，
+        并且生长曲线与外部负熵流入量严格正相关。<br>
+        <span class="faint" style="font-size:13px">在此之前，这一整节都是设计，不是结果。页面上任何一句「器官集群」都不带数字。</span>
+      </p>
+    </div>
+  </div>
+</section>
+
+<div class="rule"></div>
+
+<!-- ============ 阶段三 ============ -->
+<section id="p3">
+  <div class="kicker rv">08 / 阶段三 · 愿景</div>
+  <div class="phase rv" style="border-top:0; padding-top:0; margin-top:0">
+    <div class="tag">
+      <span class="idx">PHASE 03</span>
+      <span class="st">立场已定 · 无实验</span>
+    </div>
+    <h2>不设计它怎么长，<br>只设计它<em>生存的世界</em>。</h2>
+    <p class="lede">
+      个体层的做法是「经验即权重」，终身学习。群体层的做法不是给每个个体装一套价值函数，而是让足够多的个体并行地活，
+      用真实的生存奖励来塑造方向：怎么活下去、延长寿命、创造更多价值。
+      这跟 RLHF 那种逐条打分的奖励不同——<strong>我们不定义模型怎么活，哪怕活坏了。</strong>
+    </p>
+  </div>
+
+  <div class="rv" style="margin-bottom:clamp(30px,4vw,52px)">
+    <blockquote>
+      约束不在权重里，在世界的边界上。<br>
+      蛊可以随便长，但蛊盅得是我的。
+      <cite>2026-11-27 · 核心立场</cite>
+    </blockquote>
+  </div>
+
+  <div class="bento rv">
+    <div class="card glass c6">
+      <span class="num">群体层 · 生存选择</span>
+      <h3>长歪了就淘汰</h3>
+      <p>大量小参数个体并行积累、各自活着。我们不定义模型怎么长；只有活得最好的才能活下来、被复制。
+      这是开放式进化（Tierra / Avida）与质量—多样性（POET / QD）的老路，接上的是鲍德温效应：
+      <b style="color:var(--fg)">个体学习影响群体进化方向</b>。</p>
+    </div>
+    <div class="card glass c6">
+      <span class="num">为什么值得 · 算力</span>
+      <h3>规模不再只是参数和算力的竞赛</h3>
+      <p>它也可以是数量、分工和进化的竞赛。每个个体都能在一张消费级显卡上活着，智能从组织中涌现。
+      这是一条绕开算力天花板、迂回逼近前沿模型的路——也是这个项目在 8GB 显存上还能继续做的唯一理由。</p>
+    </div>
+
+    <div class="card glass c12">
+      <span class="num" style="color:rgb(196 87 63 / .9)">三个必须提前想好答案的追问</span>
+      <div class="split tight" style="margin-top:6px">
+        <div class="inset" style="padding:16px 18px">
+          <p style="font-size:13.5px; margin:0"><b style="color:var(--fg)">「活下去」的标准由谁定？</b><br>
+          环境的物理规律由人定，个体怎么活不定——和自然演化一样。</p>
+        </div>
+        <div class="inset" style="padding:16px 18px">
+          <p style="font-size:13.5px; margin:0"><b style="color:var(--fg)">淘汰靠什么执行？</b><br>
+          个体必须活在受控的世界边界里：沙盒、算力配额、淘汰权。</p>
+        </div>
+        <div class="inset" style="padding:16px 18px">
+          <p style="font-size:13.5px; margin:0"><b style="color:var(--fg)">把「赚钱 / 延寿」直接当生存标准，会养出什么？</b><br>
+          最会钻这个指标空子的个体——演化版的古德哈特定律。这是这条路线本身的代价，可以接受，但必须说得出来。</p>
+        </div>
+        <div class="inset" style="padding:16px 18px">
+          <p style="font-size:13.5px; margin:0"><b style="color:var(--fg)">可复现性怎么办？</b><br>
+          机制可复现，个体不可复现。同样的世界和规则跑一百遍，活下来的个体都不一样，但「什么样的会活下来」应该有规律。噪声可以全程记录，想复现某个个体就回放它那份随机。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="rule"></div>
+
+<!-- ============ 方法 ============ -->
+<section id="method">
+  <div class="kicker rv">09 / 方法</div>
+  <h2 class="rv">这个项目最值钱的东西，<br>不是任何一组数字。</h2>
+  <p class="lede rv">
+    是它在一堆 numpy 报错和 8GB 显存之间，还愿意把自己推翻十次——并且把每一次推翻都写下来。
+    下面这些条目不是卖点，是让上面每一个数字能站住的地基。
+  </p>
+
+  <div class="split rv" style="align-items:start">
+    <div class="card glass">
+      <span class="num">实验纪律（节选）</span>
+      <ul class="clean">
+        <li><b>L8</b> 任何 ΔD 必须超过自身几何下的噪声底，并与数值同时打印。</li>
+        <li><b>L10</b> 标尺随估计量走：配对 / 未配对 / per-probe 各一把，绝不可混用。</li>
+        <li><b>L11</b> 双尺子：判定必须同时过 per-probe 底与 seed-spread。</li>
+        <li><b>L18</b> 逐位相同是最强的否定证据——不需要统计，只需要 <span class="mono">==</span>。</li>
+        <li><b>L30</b> 报告里每个数字必须能从现存结果文件重算；原始数据不在时必须标注不可复现。</li>
+        <li><b>L33</b> 若训练语料里存在一条直接给出答案的句子，拿该句的实体不得进入探针面板。</li>
+      </ul>
+    </div>
+
+    <div>
+      <div class="card glass" style="margin-bottom:16px">
+        <span class="num">仪器史 · 四次失败，第五台才成功</span>
+        <div class="vgrid">
+          <div class="l">e22d</div><div class="r">训练池含自己的评测探针 · 已废</div>
+          <div class="l">e22c</div><div class="r">吸收根本没发生（net_mem +0.0004）· 已废</div>
+          <div class="l">e31</div><div class="r">风格对照吃掉全部增益 · 已废</div>
+          <div class="l">e31b</div><div class="r">候选排序退化成串识别 · 已废</div>
+          <div class="l">e32_gen</div><div class="r"><b style="color:var(--fg)">通过全部自检 · 在用</b></div>
+        </div>
+      </div>
+      <div class="card glass">
+        <span class="num">自我推翻记录 · 10 条，共同形态只有一句</span>
+        <p>前七次是<b style="color:var(--fg)">用一个未测量的量当尺子或当参数</b>；第八次是当<b style="color:var(--fg)">结果</b>；第九次是交错了链条上的中间量；第十次是用一个未核准的装置当尺子。</p>
+        <p style="margin-top:10px">这些是实验过程中的计算失误，其中若干早已是领域常识——所以它们不作为论文卖点，只作为可追溯的仪器史保留。真正留下来的是那 33 条实验纪律。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="rv" style="margin-top:clamp(30px,4vw,50px)">
+    <div class="kicker" style="margin-bottom:16px">与既有工作的关系 · 定位，不是证据</div>
+    <table>
+      <tr><th>方向</th><th>他们的判据</th><th>本范式的差别</th></tr>
+      <tr><td>行为主义 AI 生命</td><td>像不像</td><td>测损耗曲线，不测像不像</td></tr>
+      <tr><td>开放式演化</td><td>新奇性持续产生</td><td>要求成本与不可逆退化；新奇性可以无成本</td></tr>
+      <tr><td>人工生命传统</td><td>涌现与自组织</td><td>把「死亡」设为可能性条件，而非失败</td></tr>
+      <tr><td>模型遗忘 / 持续学习</td><td>性能保持</td><td><i>D</i> 是相对出生的退化，且以 ln 2 为语义截断</td></tr>
+      <tr><td>AI 福利 / 道德地位</td><td>内在体验</td><td>只主张：可受损性是道德地位的必要条件，且它由 <i>D</i> 来度量</td></tr>
+    </table>
+  </div>
+</section>
+
+<div class="rule"></div>
+
+<!-- ============ FOOTER ============ -->
+<footer>
+  <div class="kicker">2026-11 · 项目现状</div>
+  <p class="big">装置已经跑通，<br>组合推理仍未成立，<br>但边界已经画清。</p>
+  <p class="lede" style="margin-bottom:0">
+    我们尚未造出数字生命，也没有任何事实支持那样的表述。
+    这个页面展示的全部内容，都有对应的实验记录与对照基线支撑，随时接受独立复算与证伪。
+  </p>
+
+  <div class="cols">
+    <div>
+      <h5>阶段一 · 已站住</h5>
+      <p>损耗线性于知识 · R² 0.995<br>顺序训练完全抹除 · −0.110<br>不动最糟 · 9.5× 底<br>热浴熵源贡献 · 严格为零</p>
+    </div>
+    <div>
+      <h5>阶段一 · 未站住</h5>
+      <p>组合能力 · P6 不成立<br>寿命 · 无死亡通道<br>规模阶梯 · 1.7B 丢了<br>开放互联网 · 只有 30 ticks</p>
+    </div>
+    <div>
+      <h5>下一步</h5>
+      <p>1 · 补齐 1.7B 阶梯读数<br>2 · 完善 held-out 对照表<br>3 · 整理阶段一范式论文并公开<br>4 · 推进阶段二：5 个未知领域不遗忘</p>
+    </div>
+    <div>
+      <h5>纪律</h5>
+      <p>每个数字可重算<br>每个 Δ 带自己的底<br>证伪条件先写<br>改完先冒烟，再长跑</p>
+    </div>
+  </div>
+
+  <div class="sig">
+    <span>ANIMA · To Live Is to Decay</span>
+    <span>独立研究 · 徐忆雪</span>
+    <span>本页所有读数截至 2026-11-27</span>
+  </div>
+</footer>
+
+</div>
+
+<script>
+(function(){
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // reveal
+  const rvs = document.querySelectorAll('.rv');
+  if (reduce || !('IntersectionObserver' in window)) {
+    rvs.forEach(el => el.classList.add('in'));
+  } else {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    rvs.forEach(el => io.observe(el));
+  }
+
+  // nav active + progress
+  const prog = document.getElementById('prog');
+  const rail = document.getElementById('rail');
+  const links = Array.from(document.querySelectorAll('nav.rail a'));
+  const secs = links.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+
+  function onScroll(){
+    const h = document.documentElement;
+    const p = h.scrollTop / (h.scrollHeight - h.clientHeight || 1);
+    prog.style.width = (p * 100).toFixed(2) + '%';
+    if (h.scrollTop > 120) rail.classList.add('in'); else rail.classList.remove('in');
+
+    let active = null;
+    const mid = window.innerHeight * 0.38;
+    secs.forEach(s => {
+      const r = s.getBoundingClientRect();
+      if (r.top <= mid && r.bottom > mid) active = s.id;
+    });
+    links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + active));
+  }
+  let ticking = false;
+  window.addEventListener('scroll', () => {
+    if (!ticking) { requestAnimationFrame(() => { onScroll(); ticking = false; }); ticking = true; }
+  }, { passive: true });
+  window.addEventListener('resize', onScroll);
+  onScroll();
+
+  // ladder bars grow on first view
+  const bars = document.querySelectorAll('.bar');
+  if (!reduce && 'IntersectionObserver' in window) {
+    const barIO = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        if (e.isIntersecting) {
+          bars.forEach((b, i) => {
+            const target = b.style.height;
+            b.style.height = '0%';
+            setTimeout(() => { b.style.height = target; }, 90 * i);
+          });
+          barIO.disconnect();
+        }
+      });
+    }, { threshold: 0.3 });
+    const ladder = document.querySelector('.ladder');
+    if (ladder) barIO.observe(ladder);
+  }
+})();
+</script>
+</body>
+</html>
